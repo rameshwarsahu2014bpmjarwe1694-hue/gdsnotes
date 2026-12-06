@@ -122,7 +122,8 @@ jobs:
 
           cat > webview-build/build.gradle <<'EOF'
           plugins {
-              id 'com.android.application' version '8.7.3' apply false
+               id 'com.android.application' version '8.7.3' apply false
+               id 'com.google.gms.google-services' version '4.6.0' apply false
           }
           EOF
 
@@ -144,8 +145,9 @@ jobs:
         run: |
           cat > webview-build/app/build.gradle <<'EOF'
           plugins {
-              id 'com.android.application'
-          }
+                id 'com.android.application'
+                id 'com.google.gms.google-services'
+             }
 
           android {
               namespace 'io.gdsnote.rshtwa'
@@ -191,7 +193,8 @@ jobs:
               implementation 'androidx.core:core-splashscreen:1.0.1'
               implementation files('libs/tez-client-api-0.9.4.aar')
               implementation 'com.razorpay:checkout:1.6.40'
-              
+              implementation platform('com.google.firebase:firebase-bom:35.2.0')
+              implementation 'com.google.firebase:firebase-appcheck-playintegrity'
           }
           EOF
 
@@ -428,6 +431,9 @@ jobs:
           import com.razorpay.Checkout;
           import com.razorpay.PaymentResultWithDataListener;
           import com.razorpay.PaymentData;
+          import com.google.firebase.FirebaseApp;
+          import com.google.firebase.appcheck.FirebaseAppCheck;
+          import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory;
           public class MainActivity extends AppCompatActivity implements PaymentResultWithDataListener {
           private String pendingPaymentIdToken = "";
           private String pendingCategory = "";
@@ -544,6 +550,10 @@ jobs:
              SplashScreen.installSplashScreen(this);
 
             super.onCreate(savedInstanceState);
+            FirebaseApp.initializeApp(this);
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+            PlayIntegrityAppCheckProviderFactory.getInstance()
+            );
             Checkout.preload(getApplicationContext());
                         // 🔐 Security: Debugger & Tamper Detection
             if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 || android.os.Debug.isDebuggerConnected()) {
