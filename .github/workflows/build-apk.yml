@@ -1493,7 +1493,7 @@ jobs:
                           downloadFile(safeUrl, finalFileName, safeToken);
 
                       } catch (Exception ignored) {}
-                      });
+                                        });
               }
 
               @JavascriptInterface
@@ -1536,9 +1536,10 @@ jobs:
                             webView.evaluateJavascript(javascript, null);
                         });
                     });
-            }
-            
-           }
+                        }
+
+          }
+
           @JavascriptInterface
           public void startRazorpayNotesCheckout(
            String category,
