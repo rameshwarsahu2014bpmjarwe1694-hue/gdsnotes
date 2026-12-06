@@ -1536,7 +1536,6 @@ jobs:
                             webView.evaluateJavascript(javascript, null);
                         });
                     });
-                        }
 
           }
 
