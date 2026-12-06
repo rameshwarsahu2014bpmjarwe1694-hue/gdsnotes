@@ -1494,7 +1494,7 @@ jobs:
 
                       } catch (Exception ignored) {}
                   });
-                  
+                  }
             @JavascriptInterface
             public void getAppCheckToken(String requestId) {
                 if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{1,64}")) {
