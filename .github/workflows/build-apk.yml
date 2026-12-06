@@ -1494,7 +1494,50 @@ jobs:
 
                       } catch (Exception ignored) {}
                   });
-              }
+                  
+            @JavascriptInterface
+            public void getAppCheckToken(String requestId) {
+                if (requestId == null || !requestId.matches("[A-Za-z0-9_-]{1,64}")) {
+                    return;
+                }
+
+                FirebaseAppCheck.getInstance()
+                    .getAppCheckToken(false)
+                    .addOnSuccessListener(appCheckToken -> {
+                        String token = appCheckToken.getToken();
+
+                        runOnUiThread(() -> {
+                            if (webView == null) return;
+
+                            String javascript =
+                                "window.dispatchEvent(new CustomEvent('rshAppCheckToken', {" +
+                                "detail: {" +
+                                "requestId: " + JSONObject.quote(requestId) + "," +
+                                "token: " + JSONObject.quote(token) +
+                                "}" +
+                                "}));";
+
+                            webView.evaluateJavascript(javascript, null);
+                        });
+                    })
+                    .addOnFailureListener(error -> {
+                        runOnUiThread(() -> {
+                            if (webView == null) return;
+
+                            String javascript =
+                                "window.dispatchEvent(new CustomEvent('rshAppCheckToken', {" +
+                                "detail: {" +
+                                "requestId: " + JSONObject.quote(requestId) + "," +
+                                "token: \"\"" +
+                                "}" +
+                                "}));";
+
+                            webView.evaluateJavascript(javascript, null);
+                        });
+                    });
+            }
+            
+           }
           @JavascriptInterface
           public void startRazorpayNotesCheckout(
            String category,
