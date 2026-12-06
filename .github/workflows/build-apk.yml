@@ -31,8 +31,18 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          mkdir -p app
+          set -e
+
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret is missing."
+            exit 1
+          fi
+
+          mkdir -p webview-build/app
           printf '%s' "$GOOGLE_SERVICES_JSON" > webview-build/app/google-services.json
+
+          test -s webview-build/app/google-services.json
+          echo "Firebase configuration file created."
           
 
       - name: Set up JDK 17
