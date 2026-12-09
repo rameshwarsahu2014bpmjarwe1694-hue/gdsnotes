@@ -189,6 +189,7 @@ jobs:
               implementation 'androidx.webkit:webkit:1.11.0'
               implementation 'com.google.android.material:material:1.12.0'
               implementation 'androidx.activity:activity:1.9.1'
+              implementation 'androidx.biometric:biometric:1.1.0'
               implementation 'androidx.constraintlayout:constraintlayout:2.2.0'
               implementation 'androidx.core:core-splashscreen:1.0.1'
               implementation files('libs/tez-client-api-0.9.4.aar')
@@ -391,6 +392,24 @@ jobs:
           import androidx.core.splashscreen.SplashScreen;
           import androidx.activity.OnBackPressedCallback;
           import androidx.appcompat.app.AppCompatActivity;
+          import androidx.biometric.BiometricPrompt;
+          import androidx.core.content.ContextCompat;
+          import java.util.concurrent.Executor;
+          import java.security.KeyStore;
+          import javax.crypto.Cipher;
+          import javax.crypto.KeyGenerator;
+          import javax.crypto.SecretKey;
+          import android.security.keystore.KeyGenParameterSpec;
+          import android.security.keystore.KeyProperties;
+          import android.util.Base64;
+          import androidx.biometric.BiometricManager;
+          import java.security.Signature;
+          import java.security.KeyPairGenerator;
+          import java.security.KeyPair;
+          import java.security.PublicKey;
+          import java.security.PrivateKey;
+          import java.security.spec.ECGenParameterSpec;
+          import java.nio.charset.StandardCharsets;
           import androidx.appcompat.app.AlertDialog;
           import android.app.Activity;
           import android.content.Intent;
@@ -438,7 +457,318 @@ jobs:
           private String pendingPaymentIdToken = "";
           private String pendingCategory = "";
           private String pendingSubject = "";
-          private String calculateSha256(File file) throws Exception {
+          private BiometricPrompt biometricPrompt;
+          private String pendingBiometricChallengeId = "";
+          private String pendingBiometricMessage = "";
+          private String pendingBiometricPurpose = "";
+          private String pendingBiometricIdToken = "";
+          private String pendingBiometricCredentialId = "";
+          private static final String BIOMETRIC_KEY_ALIAS = "RSH_NATIVE_BIOMETRIC_KEY";
+          private static final String BIOMETRIC_API_BASE = "https://payment-backend-2-g6go.onrender.com";
+          private void ensureBiometricKey() throws Exception {
+
+          KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+          keyStore.load(null);
+
+          if (keyStore.containsAlias(BIOMETRIC_KEY_ALIAS)) {
+          return;
+          }
+
+          KeyPairGenerator keyPairGenerator =
+            KeyPairGenerator.getInstance(
+                    KeyProperties.KEY_ALGORITHM_EC,
+                    "AndroidKeyStore"
+            );
+
+          KeyGenParameterSpec.Builder builder =
+            new KeyGenParameterSpec.Builder(
+                    BIOMETRIC_KEY_ALIAS,
+                    KeyProperties.PURPOSE_SIGN |
+                    KeyProperties.PURPOSE_VERIFY
+            )
+            .setAlgorithmParameterSpec(
+                    new ECGenParameterSpec("secp256r1")
+            )
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setUserAuthenticationRequired(true);
+
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+              builder.setUserAuthenticationParameters(
+                0,
+                KeyProperties.AUTH_BIOMETRIC_STRONG
+              );
+          } else {
+              builder.setUserAuthenticationValidityDurationSeconds(0);
+          }
+
+          keyPairGenerator.initialize(builder.build());
+          keyPairGenerator.generateKeyPair();
+          }
+          private Signature createBiometricSignature() throws Exception {
+
+          KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+          keyStore.load(null);
+
+          PrivateKey privateKey =
+                  (PrivateKey) keyStore.getKey(BIOMETRIC_KEY_ALIAS, null);
+
+          if (privateKey == null) {
+              throw new Exception("Biometric private key not found");
+          }
+
+          Signature signature = Signature.getInstance("SHA256withECDSA");
+          signature.initSign(privateKey);
+
+          return signature;
+          }
+          private String getBiometricPublicKey() throws Exception {
+
+          KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+          keyStore.load(null);
+
+          java.security.cert.Certificate certificate =
+                  keyStore.getCertificate(BIOMETRIC_KEY_ALIAS);
+
+          if (certificate == null) {
+              throw new Exception("Biometric certificate not found");
+          }
+
+          PublicKey publicKey = certificate.getPublicKey();
+
+           return Base64.encodeToString(
+            publicKey.getEncoded(),
+            Base64.NO_WRAP
+          );
+          }
+          private String buildBiometricMessage(
+          String purpose,
+          String uid,
+          String challengeId,
+          String challenge
+          ) {
+             return "RSH-BIOMETRIC-V1|" +
+            purpose + "|" +
+            uid + "|" +
+            challengeId + "|" +
+            challenge;
+          }
+          private boolean isStrongBiometricAvailable() {
+
+          BiometricManager biometricManager =
+                BiometricManager.from(this);
+
+          return biometricManager.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG
+          ) == BiometricManager.BIOMETRIC_SUCCESS;
+          }
+          private void showBiometricPrompt(
+        Signature signature,
+        String title,
+        String subtitle
+) {
+    Executor executor = ContextCompat.getMainExecutor(this);
+
+    biometricPrompt = new BiometricPrompt(
+            this,
+            executor,
+            new BiometricPrompt.AuthenticationCallback() {
+
+                @Override
+                public void onAuthenticationSucceeded(
+                        BiometricPrompt.AuthenticationResult result
+                ) {
+                    super.onAuthenticationSucceeded(result);
+
+                    try {
+                        Signature authenticatedSignature =
+                                result.getCryptoObject().getSignature();
+
+                        authenticatedSignature.update(
+                                pendingBiometricMessage.getBytes(
+                                        StandardCharsets.UTF_8
+                                )
+                        );
+
+                        byte[] signedBytes =
+                                authenticatedSignature.sign();
+
+                        String signatureBase64 =
+                                Base64.encodeToString(
+                                        signedBytes,
+                                        Base64.NO_WRAP
+                                );
+
+                        onBiometricSignatureReady(signatureBase64);
+
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        onBiometricError("Biometric signature failed");
+                    }
+                }
+
+                @Override
+                public void onAuthenticationError(
+                        int errorCode,
+                        CharSequence errString
+                ) {
+                    super.onAuthenticationError(errorCode, errString);
+                    onBiometricError(errString.toString());
+                }
+
+                @Override
+                public void onAuthenticationFailed() {
+                    super.onAuthenticationFailed();
+                }
+            }
+    );
+
+    BiometricPrompt.PromptInfo promptInfo =
+            new BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(title)
+                    .setSubtitle(subtitle)
+                    .setNegativeButtonText("Cancel")
+                    .setAllowedAuthenticators(
+                            BiometricManager.Authenticators.BIOMETRIC_STRONG
+                    )
+                    .build();
+
+    biometricPrompt.authenticate(
+            promptInfo,
+            new BiometricPrompt.CryptoObject(signature)
+    );
+    }
+    private void onBiometricSignatureReady(String signatureBase64) {
+
+    runOnUiThread(() -> {
+
+        if (webView == null) {
+            return;
+        }
+
+        try {
+            String detail = new JSONObject()
+                    .put("signature", signatureBase64)
+                    .put("challengeId", pendingBiometricChallengeId)
+                    .put("purpose", pendingBiometricPurpose)
+                    .toString();
+
+            webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent(" +
+                    "'rshNativeBiometricSignature',{detail:" +
+                    detail + "}))",
+                    null
+            );
+
+        } catch (Exception e) {
+            onBiometricError("Unable to send biometric result");
+        }
+    });
+    }
+
+       private void onBiometricError(String errorMessage) {
+
+    runOnUiThread(() -> {
+
+        if (webView == null) {
+            return;
+        }
+
+        String safeMessage = JSONObject.quote(errorMessage);
+
+        webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent(" +
+                "'rshNativeBiometricError',{detail:" +
+                safeMessage + "}))",
+                null
+        );
+    });
+    }
+          private JSONObject postBiometricApi(
+              String endpoint,
+              JSONObject payload,
+              String idToken
+      ) throws Exception {
+
+          URL url = new URL(BIOMETRIC_API_BASE + endpoint);
+
+          HttpURLConnection connection =
+                  (HttpURLConnection) url.openConnection();
+
+          try {
+              connection.setRequestMethod("POST");
+              connection.setConnectTimeout(15000);
+              connection.setReadTimeout(15000);
+              connection.setDoOutput(true);
+
+              connection.setRequestProperty(
+                      "Content-Type",
+                      "application/json"
+              );
+
+              connection.setRequestProperty(
+                      "Accept",
+                      "application/json"
+              );
+
+              connection.setRequestProperty(
+                      "Authorization",
+                      "Bearer " + idToken
+              );
+
+              byte[] requestData = payload.toString()
+                      .getBytes(StandardCharsets.UTF_8);
+
+              try (java.io.OutputStream output =
+                           connection.getOutputStream()) {
+
+                  output.write(requestData);
+                  output.flush();
+              }
+
+              int status = connection.getResponseCode();
+
+              InputStream responseStream =
+                      (status >= 200 && status < 300)
+                              ? connection.getInputStream()
+                              : connection.getErrorStream();
+                       StringBuilder responseText = new StringBuilder();
+
+                               if (responseStream != null) {
+                               try (BufferedReader reader =
+                               new BufferedReader(
+                                 new InputStreamReader(
+                                         responseStream,
+                                         StandardCharsets.UTF_8
+                                 )
+                               )) {
+
+                               String line;
+
+                               while ((line = reader.readLine()) != null) {
+                               responseText.append(line);
+                               }
+                               }
+                               }
+
+                               JSONObject response =
+                                    new JSONObject(responseText.toString());
+
+                                    if (status < 200 || status >= 300) {
+                                    throw new Exception(
+                                      response.optString(
+                               "error",
+                               "Biometric API failed: " + status
+                    )
+            );
+        }
+
+        return response;
+
+    } finally {
+        connection.disconnect();
+    }
+}
+    private String calculateSha256(File file) throws Exception {
 
             MessageDigest digest =
             MessageDigest.getInstance("SHA-256");
@@ -454,23 +784,7 @@ jobs:
           }
           }
 
-          byte[] hash = digest.digest();
-
-          StringBuilder result =
-              new StringBuilder();
-
-          for (byte b : hash) {
-          result.append(
-                String.format(
-                        Locale.US,
-                        "%02x",
-                        b
-                )
-          );
-          }
-
-            return result.toString();
-          }
+      
           private boolean verifySha256(
              File apkFile,
              String expectedSha256) {
