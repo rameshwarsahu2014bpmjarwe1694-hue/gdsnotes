@@ -157,8 +157,8 @@ jobs:
                   applicationId "io.gdsnote.rshtwa"
                   minSdk 24
                   targetSdk 34
-                  versionCode 21
-                  versionName "1.8.10.2"
+                  versionCode 22
+                  versionName "1.8.10.3"
 
                   testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
               }
