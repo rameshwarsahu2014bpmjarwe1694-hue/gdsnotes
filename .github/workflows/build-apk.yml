@@ -562,13 +562,13 @@ jobs:
           ) == BiometricManager.BIOMETRIC_SUCCESS;
           }
           private void showBiometricPrompt(
-        Signature signature,
-        String title,
-        String subtitle
-) {
-    Executor executor = ContextCompat.getMainExecutor(this);
+            Signature signature,
+            String title,
+            String subtitle
+          ) {
+            Executor executor = ContextCompat.getMainExecutor(this);
 
-    biometricPrompt = new BiometricPrompt(
+            biometricPrompt = new BiometricPrompt(
             this,
             executor,
             new BiometricPrompt.AuthenticationCallback() {
@@ -620,9 +620,9 @@ jobs:
                     super.onAuthenticationFailed();
                 }
             }
-    );
+           );
 
-    BiometricPrompt.PromptInfo promptInfo =
+           BiometricPrompt.PromptInfo promptInfo =
             new BiometricPrompt.PromptInfo.Builder()
                     .setTitle(title)
                     .setSubtitle(subtitle)
@@ -632,24 +632,24 @@ jobs:
                     )
                     .build();
 
-    biometricPrompt.authenticate(
+            biometricPrompt.authenticate(
             promptInfo,
             new BiometricPrompt.CryptoObject(signature)
-    );
-    }
-private void onBiometricSignatureReady(String signatureBase64) {
+           );
+           }
+            private void onBiometricSignatureReady(String signatureBase64) {
 
-    try {
-        JSONObject payload = new JSONObject();
+             try {
+            JSONObject payload = new JSONObject();
 
-        payload.put(
+            payload.put(
                 "challengeId",
                 pendingBiometricChallengeId
-        );
+            );
 
-        String endpoint;
+               String endpoint;
 
-        if ("register".equals(pendingBiometricPurpose)) {
+             if ("register".equals(pendingBiometricPurpose)) {
 
             endpoint = "/api/native-biometric/register/complete";
 
@@ -658,7 +658,7 @@ private void onBiometricSignatureReady(String signatureBase64) {
                     pendingBiometricCredentialId
             );
 
-        } else if ("auth".equals(pendingBiometricPurpose)) {
+           } else if ("auth".equals(pendingBiometricPurpose)) {
 
             endpoint = "/api/native-biometric/auth/verify";
 
@@ -667,14 +667,14 @@ private void onBiometricSignatureReady(String signatureBase64) {
                     pendingBiometricCredentialId
             );
 
-        } else {
+          } else {
             onBiometricError("Invalid biometric operation");
             return;
-        }
+          }
 
-        payload.put("signature", signatureBase64);
+           payload.put("signature", signatureBase64);
 
-        executeBiometricApi(
+           executeBiometricApi(
                 endpoint,
                 payload,
                 pendingBiometricIdToken,
@@ -706,36 +706,36 @@ private void onBiometricSignatureReady(String signatureBase64) {
                         onBiometricError(errorMessage);
                     }
                 }
-        );
+          );
 
-    } catch (Exception e) {
-        onBiometricError("Unable to verify biometric signature");
-    }
-}
+          } catch (Exception e) {
+          onBiometricError("Unable to verify biometric signature");
+          }
+          }
 
-       private void onBiometricError(String errorMessage) {
+            private void onBiometricError(String errorMessage) {
 
-    runOnUiThread(() -> {
+             runOnUiThread(() -> {
 
-        if (webView == null) {
+            if (webView == null) {
             return;
-        }
+          }
 
-        String safeMessage = JSONObject.quote(errorMessage);
+            String safeMessage = JSONObject.quote(errorMessage);
 
-        webView.evaluateJavascript(
+            webView.evaluateJavascript(
                 "window.dispatchEvent(new CustomEvent(" +
                 "'rshNativeBiometricError',{detail:" +
                 safeMessage + "}))",
                 null
-        );
-    });
-    }
-          private JSONObject postBiometricApi(
+          );
+          });
+          }
+           private JSONObject postBiometricApi(
               String endpoint,
               JSONObject payload,
               String idToken
-      ) throws Exception {
+          ) throws Exception {
 
           URL url = new URL(BIOMETRIC_API_BASE + endpoint);
 
@@ -808,29 +808,29 @@ private void onBiometricSignatureReady(String signatureBase64) {
                                "Biometric API failed: " + status
                     )
             );
-        }
+           }
+   
+           return response;
 
-        return response;
+          } finally {
+          connection.disconnect();
+          }
+          }
+           private interface BiometricApiCallback {
+              void onSuccess(JSONObject response);
+              void onError(String errorMessage);
+          }
 
-    } finally {
-        connection.disconnect();
-    }
-}
-private interface BiometricApiCallback {
-    void onSuccess(JSONObject response);
-    void onError(String errorMessage);
-}
+           private void executeBiometricApi(
+            String endpoint,
+            JSONObject payload,
+            String idToken,
+            BiometricApiCallback callback
+          ) {
+             Executors.newSingleThreadExecutor().execute(() -> {
 
-private void executeBiometricApi(
-        String endpoint,
-        JSONObject payload,
-        String idToken,
-        BiometricApiCallback callback
-) {
-    Executors.newSingleThreadExecutor().execute(() -> {
-
-        try {
-            JSONObject response = postBiometricApi(
+             try {
+                  JSONObject response = postBiometricApi(
                     endpoint,
                     payload,
                     idToken
@@ -840,7 +840,7 @@ private void executeBiometricApi(
                     callback.onSuccess(response)
             );
 
-        } catch (Exception e) {
+            } catch (Exception e) {
 
             String errorMessage = e.getMessage();
 
@@ -851,25 +851,25 @@ private void executeBiometricApi(
                                     : "Biometric API request failed"
                     )
             );
-        }
-    });
-}
-private void startNativeBiometricRegistration(
-        String uid,
-        String idToken
-) {
-    if (uid == null || uid.trim().isEmpty()
+          }
+          });
+          }
+            private void startNativeBiometricRegistration(
+              String uid,
+              String idToken
+          ) {
+            if (uid == null || uid.trim().isEmpty()
             || idToken == null || idToken.trim().isEmpty()) {
-        onBiometricError("Firebase login required");
-        return;
-    }
+               onBiometricError("Firebase login required");
+              return;
+          }
 
-    if (!isStrongBiometricAvailable()) {
-        onBiometricError("Strong biometric authentication is not available");
-        return;
-    }
+            if (!isStrongBiometricAvailable()) {
+               onBiometricError("Strong biometric authentication is not available");
+               return;
+          }
 
-    executeBiometricApi(
+             executeBiometricApi(
             "/api/native-biometric/register/start",
             new JSONObject(),
             idToken,
@@ -922,28 +922,28 @@ private void startNativeBiometricRegistration(
                     onBiometricError(errorMessage);
                 }
             }
-    );
-}
-private void startNativeBiometricAuthentication(
-        String uid,
-        String idToken
-) {
-    if (uid == null || uid.trim().isEmpty()
+            );
+          }
+          private void startNativeBiometricAuthentication(
+            String uid,
+            String idToken
+          ) {
+              if (uid == null || uid.trim().isEmpty()
             || idToken == null || idToken.trim().isEmpty()) {
-        onBiometricError("Firebase login required");
-        return;
-    }
+           onBiometricError("Firebase login required");
+          return;
+          }
 
-    if (!isStrongBiometricAvailable()) {
-        onBiometricError("Strong biometric authentication is not available");
-        return;
-    }
-
-    executeBiometricApi(
-            "/api/native-biometric/auth/start",
-            new JSONObject(),
-            idToken,
-            new BiometricApiCallback() {
+             if (!isStrongBiometricAvailable()) {
+               onBiometricError("Strong biometric authentication is not available");
+           return;
+           }
+   
+            executeBiometricApi(
+              "/api/native-biometric/auth/start",
+              new JSONObject(),
+             idToken,
+             new BiometricApiCallback() {
 
                 @Override
                 public void onSuccess(JSONObject response) {
@@ -998,8 +998,8 @@ private void startNativeBiometricAuthentication(
                     onBiometricError(errorMessage);
                 }
             }
-    );
-}
+           );
+          }
 
     private String calculateSha256(File file) throws Exception {
 
