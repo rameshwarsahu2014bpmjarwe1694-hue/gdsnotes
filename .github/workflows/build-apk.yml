@@ -1001,7 +1001,7 @@ jobs:
            );
           }
 
-    private String calculateSha256(File file) throws Exception {
+          private String calculateSha256(File file) throws Exception {
 
             MessageDigest digest =
             MessageDigest.getInstance("SHA-256");
