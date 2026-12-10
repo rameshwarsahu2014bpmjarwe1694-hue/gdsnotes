@@ -971,7 +971,7 @@ jobs:
                                 response.getString("challenge");
 
                         pendingBiometricMessage = buildBiometricMessage(
-                                "auth",
+                                "authenticate",
                                 uid,
                                 pendingBiometricChallengeId,
                                 challenge
