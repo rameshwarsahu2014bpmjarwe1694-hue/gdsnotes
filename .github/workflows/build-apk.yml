@@ -1016,7 +1016,7 @@ jobs:
             digest.update(buffer, 0, read);
           }
           }
-
+          }
       
           private boolean verifySha256(
              File apkFile,
