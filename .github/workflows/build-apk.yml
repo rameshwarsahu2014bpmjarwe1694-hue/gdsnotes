@@ -465,6 +465,142 @@ jobs:
           private String pendingBiometricCredentialId = "";
           private static final String BIOMETRIC_KEY_ALIAS = "RSH_NATIVE_BIOMETRIC_KEY";
           private static final String BIOMETRIC_API_BASE = "https://payment-backend-2-g6go.onrender.com";
+                    private static final String ADMIN_BIOMETRIC_KEY_ALIAS = "RSH_ADMIN_BIOMETRIC_KEY";
+          private static final String ADMIN_BIOMETRIC_PREFS = "rsh_admin_biometric_prefs";
+          private static final String KEY_ADMIN_BIOMETRIC_SESSION = "admin_biometric_session_token";
+          private String pendingAdminBiometricChallengeId = "";
+          private String pendingAdminBiometricMessage = "";
+          private String pendingAdminBiometricPurpose = "";
+          private String pendingAdminBiometricIdToken = "";
+          private String pendingAdminBiometricCredentialId = "";
+
+          private void ensureAdminBiometricKey() throws Exception {
+              KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+              keyStore.load(null);
+
+              if (keyStore.containsAlias(ADMIN_BIOMETRIC_KEY_ALIAS)) {
+                  return;
+              }
+
+              KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance(
+                  KeyProperties.KEY_ALGORITHM_EC,
+                  "AndroidKeyStore"
+              );
+
+              KeyGenParameterSpec.Builder builder = new KeyGenParameterSpec.Builder(
+                  ADMIN_BIOMETRIC_KEY_ALIAS,
+                  KeyProperties.PURPOSE_SIGN | KeyProperties.PURPOSE_VERIFY
+              )
+                  .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+                  .setDigests(KeyProperties.DIGEST_SHA256)
+                  .setUserAuthenticationRequired(true);
+
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                  builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
+              } else {
+                  builder.setUserAuthenticationValidityDurationSeconds(0);
+              }
+
+              keyPairGenerator.initialize(builder.build());
+              keyPairGenerator.generateKeyPair();
+          }
+
+          private Signature createAdminBiometricSignature() throws Exception {
+              KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+              keyStore.load(null);
+
+              PrivateKey privateKey = (PrivateKey) keyStore.getKey(ADMIN_BIOMETRIC_KEY_ALIAS, null);
+              if (privateKey == null) {
+                  throw new Exception("Admin biometric private key not found");
+              }
+
+              Signature signature = Signature.getInstance("SHA256withECDSA");
+              signature.initSign(privateKey);
+              return signature;
+          }
+
+          private String getAdminBiometricPublicKey() throws Exception {
+              KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+              keyStore.load(null);
+
+              java.security.cert.Certificate certificate = keyStore.getCertificate(ADMIN_BIOMETRIC_KEY_ALIAS);
+              if (certificate == null) {
+                  throw new Exception("Admin biometric certificate not found");
+              }
+
+              PublicKey publicKey = certificate.getPublicKey();
+              return Base64.encodeToString(publicKey.getEncoded(), Base64.NO_WRAP);
+          }
+
+          private void saveAdminBiometricSessionToken(String token) {
+              getSharedPreferences(ADMIN_BIOMETRIC_PREFS, MODE_PRIVATE)
+                  .edit()
+                  .putString(KEY_ADMIN_BIOMETRIC_SESSION, token)
+                  .apply();
+          }
+
+          private String getSavedAdminBiometricSessionToken() {
+              return getSharedPreferences(ADMIN_BIOMETRIC_PREFS, MODE_PRIVATE)
+                  .getString(KEY_ADMIN_BIOMETRIC_SESSION, "");
+          }
+
+          private void onAdminBiometricError(String errorMessage) {
+              runOnUiThread(() -> {
+                  if (webView == null) return;
+                  String safeMessage = JSONObject.quote(errorMessage);
+                  webView.evaluateJavascript(
+                      "window.dispatchEvent(new CustomEvent('rshAdminBiometricError',{detail:" + safeMessage + "}))",
+                      null
+                  );
+              });
+          }
+
+          private void showAdminBiometricPrompt(Signature signature, String title, String subtitle) {
+              Executor executor = ContextCompat.getMainExecutor(this);
+
+              BiometricPrompt adminPrompt = new BiometricPrompt(
+                  this,
+                  executor,
+                  new BiometricPrompt.AuthenticationCallback() {
+                      @Override
+                      public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                          super.onAuthenticationSucceeded(result);
+                          try {
+                              Signature authenticatedSignature = result.getCryptoObject().getSignature();
+                              authenticatedSignature.update(
+                                  pendingAdminBiometricMessage.getBytes(StandardCharsets.UTF_8)
+                              );
+                              byte[] signedBytes = authenticatedSignature.sign();
+                              String signatureBase64 = Base64.encodeToString(signedBytes, Base64.NO_WRAP);
+                              onAdminBiometricSignatureReady(signatureBase64);
+                          } catch (Exception e) {
+                              onAdminBiometricError("Admin biometric signature failed");
+                          }
+                      }
+
+                      @Override
+                      public void onAuthenticationError(int errorCode, CharSequence errString) {
+                          super.onAuthenticationError(errorCode, errString);
+                          onAdminBiometricError(errString.toString());
+                      }
+
+                      @Override
+                      public void onAuthenticationFailed() {
+                          super.onAuthenticationFailed();
+                      }
+                  }
+              );
+
+              BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
+                  .setTitle(title)
+                  .setSubtitle(subtitle)
+                  .setNegativeButtonText("Cancel")
+                  .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                  .build();
+
+              adminPrompt.authenticate(promptInfo, new BiometricPrompt.CryptoObject(signature));
+          }
+          
           private void ensureBiometricKey() throws Exception {
 
           KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
@@ -1000,7 +1136,173 @@ jobs:
             }
            );
           }
+                    private void onAdminBiometricSignatureReady(String signatureBase64) {
+              try {
+                  JSONObject payload = new JSONObject();
+                  payload.put("challengeId", pendingAdminBiometricChallengeId);
 
+                  String endpoint;
+                  if ("admin-register".equals(pendingAdminBiometricPurpose)) {
+                      endpoint = "/api/admin-biometric/register/complete";
+                      payload.put("publicKey", pendingAdminBiometricCredentialId);
+                  } else if ("admin-authenticate".equals(pendingAdminBiometricPurpose)) {
+                      endpoint = "/api/admin-biometric/auth/verify";
+                      payload.put("credentialId", pendingAdminBiometricCredentialId);
+                  } else {
+                      onAdminBiometricError("Invalid admin biometric operation");
+                      return;
+                  }
+
+                  payload.put("signature", signatureBase64);
+
+                  executeBiometricApi(
+                      endpoint,
+                      payload,
+                      pendingAdminBiometricIdToken,
+                      new BiometricApiCallback() {
+                          @Override
+                          public void onSuccess(JSONObject response) {
+                              String sessionToken = response.optString("biometricSessionToken", "");
+                              if (!sessionToken.isEmpty()) {
+                                  saveAdminBiometricSessionToken(sessionToken);
+                              }
+
+                              runOnUiThread(() -> {
+                                  if (webView == null) return;
+                                  String eventName = "admin-register".equals(pendingAdminBiometricPurpose)
+                                      ? "rshAdminBiometricRegistered"
+                                      : "rshAdminBiometricAuthenticated";
+
+                                  webView.evaluateJavascript(
+                                      "window.dispatchEvent(new CustomEvent(" +
+                                      JSONObject.quote(eventName) +
+                                      ",{detail:" + response.toString() + "}))",
+                                      null
+                                  );
+                              });
+                          }
+
+                          @Override
+                          public void onError(String errorMessage) {
+                              onAdminBiometricError(errorMessage);
+                          }
+                      }
+                  );
+              } catch (Exception e) {
+                  onAdminBiometricError("Unable to verify admin biometric signature");
+              }
+          }
+
+          private void startAdminBiometricRegistration(String uid, String idToken) {
+              if (uid == null || uid.trim().isEmpty() || idToken == null || idToken.trim().isEmpty()) {
+                  onAdminBiometricError("Admin Firebase login required");
+                  return;
+              }
+              if (!isStrongBiometricAvailable()) {
+                  onAdminBiometricError("Strong biometric authentication is not available");
+                  return;
+              }
+
+              executeBiometricApi(
+                  "/api/admin-biometric/register/start",
+                  new JSONObject(),
+                  idToken,
+                  new BiometricApiCallback() {
+                      @Override
+                      public void onSuccess(JSONObject response) {
+                          try {
+                              pendingAdminBiometricChallengeId = response.getString("challengeId");
+                              pendingAdminBiometricPurpose = "admin-register";
+                              pendingAdminBiometricIdToken = idToken;
+                              pendingAdminBiometricCredentialId = "";
+
+                              String challenge = response.getString("challenge");
+                              pendingAdminBiometricMessage = buildBiometricMessage(
+                                  "admin-register",
+                                  uid,
+                                  pendingAdminBiometricChallengeId,
+                                  challenge
+                              );
+
+                              ensureAdminBiometricKey();
+                              String publicKey = getAdminBiometricPublicKey();
+                              Signature signature = createAdminBiometricSignature();
+                              pendingAdminBiometricCredentialId = publicKey;
+
+                              showAdminBiometricPrompt(
+                                  signature,
+                                  "Register Admin Fingerprint",
+                                  "Confirm fingerprint to enable Admin APK login"
+                              );
+                          } catch (Exception e) {
+                              onAdminBiometricError("Admin biometric registration could not start");
+                          }
+                      }
+
+                      @Override
+                      public void onError(String errorMessage) {
+                          onAdminBiometricError(errorMessage);
+                      }
+                  }
+              );
+          }
+
+          private void startAdminBiometricAuthentication(String uid, String idToken) {
+              if (uid == null || uid.trim().isEmpty() || idToken == null || idToken.trim().isEmpty()) {
+                  onAdminBiometricError("Admin Firebase login required");
+                  return;
+              }
+              if (!isStrongBiometricAvailable()) {
+                  onAdminBiometricError("Strong biometric authentication is not available");
+                  return;
+              }
+
+              executeBiometricApi(
+                  "/api/admin-biometric/auth/start",
+                  new JSONObject(),
+                  idToken,
+                  new BiometricApiCallback() {
+                      @Override
+                      public void onSuccess(JSONObject response) {
+                          try {
+                              pendingAdminBiometricChallengeId = response.getString("challengeId");
+                              org.json.JSONArray credentialIds = response.getJSONArray("credentialIds");
+                              if (credentialIds.length() == 0) {
+                                  onAdminBiometricError("No registered admin biometric credential found");
+                                  return;
+                              }
+
+                              pendingAdminBiometricCredentialId = credentialIds.getString(0);
+                              pendingAdminBiometricPurpose = "admin-authenticate";
+                              pendingAdminBiometricIdToken = idToken;
+
+                              String challenge = response.getString("challenge");
+                              pendingAdminBiometricMessage = buildBiometricMessage(
+                                  "admin-authenticate",
+                                  uid,
+                                  pendingAdminBiometricChallengeId,
+                                  challenge
+                              );
+
+                              Signature signature = createAdminBiometricSignature();
+                              showAdminBiometricPrompt(
+                                  signature,
+                                  "Admin Fingerprint Login",
+                                  "Confirm fingerprint for Admin access"
+                              );
+                          } catch (Exception e) {
+                              onAdminBiometricError("Admin biometric authentication could not start");
+                          }
+                      }
+
+                      @Override
+                      public void onError(String errorMessage) {
+                          onAdminBiometricError(errorMessage);
+                      }
+                  }
+              );
+          }
+          
           private String calculateSha256(File file) throws Exception {
 
             MessageDigest digest =
@@ -1979,7 +2281,21 @@ jobs:
           ) {
                startNativeBiometricAuthentication(uid, idToken);
           }
+                    @JavascriptInterface
+          public void registerAdminBiometric(String uid, String idToken) {
+              startAdminBiometricRegistration(uid, idToken);
+          }
 
+          @JavascriptInterface
+          public void authenticateAdminBiometric(String uid, String idToken) {
+              startAdminBiometricAuthentication(uid, idToken);
+          }
+
+          @JavascriptInterface
+          public String getAdminBiometricSessionToken() {
+              return getSavedAdminBiometricSessionToken();
+          }
+          
                @JavascriptInterface
                public void download(String url, String fileName, String token) {
                   final String safeUrl = url;
