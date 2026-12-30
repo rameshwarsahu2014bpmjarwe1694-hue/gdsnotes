@@ -2531,14 +2531,34 @@ jobs:
                     options.put("amount", amount);
                     options.put("currency", currency);
 
+                   // JSONObject prefill = new JSONObject();
+                   // prefill.put("email", email);
+                    // options.put("prefill", prefill);
+                    // JSONObject methodObj = new JSONObject(); methodObj.put("upi", true); options.put("method", methodObj);
+                    // android.util.Log.e("RZP_UPI_TEST", "UPI ONLY CHECKOUT REQUESTED");
+                   // android.util.Log.e("RZP_UPI_TEST", "Method = upi");
+                    // checkout.open(MainActivity.this, options);
                     JSONObject prefill = new JSONObject();
                     prefill.put("email", email);
                     options.put("prefill", prefill);
-                    JSONObject methodObj = new JSONObject(); methodObj.put("upi", true); options.put("method", methodObj);
-                    android.util.Log.e("RZP_UPI_TEST", "UPI ONLY CHECKOUT REQUESTED");
-                    android.util.Log.e("RZP_UPI_TEST", "Method = upi");
+
+                    // UPI + QR + Card + NetBanking + Wallet सभी चालू
+                    JSONObject upiObj = new JSONObject();
+                    upiObj.put("flow", "intent");
+                    upiObj.put("qr", true);
+
+                    JSONObject methodObj = new JSONObject();
+                    methodObj.put("upi", true);
+                    methodObj.put("card", true);
+                    methodObj.put("netbanking", true);
+                    methodObj.put("wallet", true);
+
+                    options.put("upi", upiObj);
+                    options.put("method", methodObj);
+
                     checkout.open(MainActivity.this, options);
-                } catch (Exception e) {
+
+          } catch (Exception e) {
                     Toast.makeText(MainActivity.this,
                         "Checkout Error: " + e.getMessage(),
                         Toast.LENGTH_LONG).show();
