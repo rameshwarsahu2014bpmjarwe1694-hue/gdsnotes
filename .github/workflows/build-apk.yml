@@ -157,8 +157,8 @@ jobs:
                   applicationId "io.gdsnote.rshtwa"
                   minSdk 24
                   targetSdk 34
-                  versionCode 24
-                  versionName "1.8.10.5"
+                  versionCode 25
+                  versionName "1.8.10.6"
 
                   testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
               }
@@ -3115,7 +3115,12 @@ jobs:
             ${{ steps.artifacts.outputs.apk_path }}
             ${{ steps.artifacts.outputs.aab_path }}
           generate_release_notes: true
-
+      - name: Remove sensitive build files
+        if: always()
+        run: |
+          rm -f webview-build/app/google-services.json
+          rm -f android.keystore
+          
       - name: Build Summary
         run: |
           echo "================================="
