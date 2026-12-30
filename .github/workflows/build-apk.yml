@@ -301,6 +301,7 @@ jobs:
     
               <application
                   android:allowBackup="false"
+                  android:resizeableActivity="true"
                   android:extractNativeLibs="false"
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher_round"
