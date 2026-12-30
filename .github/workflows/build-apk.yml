@@ -1854,8 +1854,8 @@ jobs:
 
                     if (uri != null) {
 
-          File apkFile =
-                  new File(Uri.parse(uri).getPath());
+          Uri downloadedUri = dm.getUriForDownloadedFile(updateDownloadId);
+          
 
           String expectedSha256 =
                   getSharedPreferences(
@@ -1866,25 +1866,26 @@ jobs:
                           ""
                   );
 
-          if (verifySha256(apkFile, expectedSha256)) {
+              boolean isValid = false;
+                try (InputStream is = getContentResolver().openInputStream(downloadedUri)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[8192];
+            int r;
+            while ((r = is.read(buf)) != -1) digest.update(buf, 0, r);
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+            isValid = hex.toString().equalsIgnoreCase(expectedSha256.trim());
+            } catch (Exception ignored) {}
 
-              installApk(apkFile);
+            getSharedPreferences("update_security", MODE_PRIVATE).edit().remove("expected_sha256_" + updateDownloadId).apply();
 
-          } else {
+             if (isValid) {
+            installApk(null);
+             } else {
+            dm.remove(updateDownloadId);
+            Toast.makeText(MainActivity.this, "Security verification failed. APK rejected.", Toast.LENGTH_LONG).show();
+          }
 
-              Toast.makeText(
-                      MainActivity.this,
-                      "Security verification failed. APK rejected.",
-                      Toast.LENGTH_LONG
-              ).show();
-
-              if (apkFile.exists()) {
-                  apkFile.delete();
-                  // else block ke andar apkFile.delete() ke baad:
-                  getSharedPreferences("update_security", MODE_PRIVATE).edit().remove("expected_sha256_" + updateDownloadId).apply();
-
-              }
-              }
               }
 
              }
@@ -1906,7 +1907,7 @@ jobs:
           registerReceiver(
             updateReceiver,
             filter,
-            Context.RECEIVER_NOT_EXPORTED
+            Context.RECEIVER_EXPORTED
           );
           } else {
           registerReceiver(updateReceiver, filter);
@@ -3175,7 +3176,31 @@ jobs:
          echo "assetlinks.json not found"
          exit 1
          fi
-      
+      - name: Sync version.json and APK to Target Repo
+        run: |
+          set -euo pipefail
+
+          TARGET_REPO="rameshwarsahu2014bpmjarwe1694-hue/rameshwarsahu2014bpmjarwe1694-hue.github.io"
+
+          git clone "https://x-access-token:${{ secrets.GH_PAT }}@https://github.com{TARGET_REPO}.git" target-repo
+
+          cp version.json target-repo/version.json
+          cp app-release.apk target-repo/app-release.apk
+
+          cd target-repo
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+
+          git add version.json app-release.apk
+
+          if git diff --cached --quiet; then
+            echo "Target repo is already up to date."
+            exit 0
+          fi
+
+          git commit -m "Auto-update version.json and app-release.apk"
+          git push origin HEAD
+
       - name: Create GitHub Release (optional)
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.release == 'true'
         uses: softprops/action-gh-release@v2
