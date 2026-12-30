@@ -1634,14 +1634,10 @@ jobs:
                           offlineLayout.setVisibility(View.GONE);
                       }
 
-                                            @Override
+                      @Override
                       public void onPageFinished(WebView view, String url) {
                           super.onPageFinished(view, url);
                           view.clearMatches();
-                          
-                          // 🔐 Secure Token Injection for AI Helper
-                          String secureToken = "RSH-GDS-SECURE-ACCESS";
-                          view.evaluateJavascript("window.APP_SECRET = '" + secureToken + "';", null);
                       }
 
                       @Override
@@ -2167,8 +2163,7 @@ jobs:
             );
             java.net.HttpURLConnection connection = (java.net.HttpURLConnection) url.openConnection();
             
-            connection.setInstanceFollowRedirects(true); 
-            connection.setRequestProperty("X-Source-Auth", "RSH-GDS-SECURE-ACCESS");
+            connection.setInstanceFollowRedirects(true);
             
             if (token != null && !token.isEmpty() && !token.equals("null")) {
                 connection.setRequestProperty("Authorization", "Bearer " + token);
