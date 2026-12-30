@@ -2125,18 +2125,47 @@ jobs:
           }
 
           }
-          private void installApk(File apkFile) {
-             try {
+          //  private void installApk(File apkFile) {
+          //   try {
           // डाउनलोड पूरा होने पर यूजर को सूचना दें
-           Toast.makeText(this, "Update downloaded! Open Downloads folder to install.", Toast.LENGTH_LONG).show();
+          // Toast.makeText(this, "Update downloaded! Open Downloads folder to install.", Toast.LENGTH_LONG).show();
         
           // सीधे डाउनलोड फोल्डर / फाइल मैनेजर खोलने का इंटेंट
-          Intent intent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
-          intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-          startActivity(intent);
-          } catch (Exception e) {
-            Toast.makeText(this, "File saved in Downloads folder", Toast.LENGTH_LONG).show();
-          }
+          //  Intent intent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
+          //   intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+          //  startActivity(intent);
+          //    } catch (Exception e) {
+          //   Toast.makeText(this, "File saved in Downloads folder", Toast.LENGTH_LONG).show();
+          //   }
+          //   }
+          private void installApk(File apkFile) {
+              if (isFinishing() || isDestroyed()) return;
+
+              new AlertDialog.Builder(this)
+                  .setTitle("✅ Update Downloaded")
+                  .setMessage("नया अपडेट आपके Downloads फ़ोल्डर में सेव हो गया है।\n\nनीचे 'Open Downloads' दबाएं और सबसे ऊपर दिख रही APK फ़ाइल पर क्लिक करके अपडेट इंस्टॉल करें।")
+                  .setCancelable(false)
+                  .setPositiveButton("Open Downloads", (dialog, which) -> {
+                      try {
+                          // तरीका 1: सीधे असली Downloads फ़ोल्डर खोलना (Android 8+)
+                          Intent intent = new Intent(Intent.ACTION_VIEW);
+                          Uri downloadsUri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload");
+                          intent.setDataAndType(downloadsUri, "vnd.android.document/directory");
+                          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          startActivity(intent);
+                      } catch (Exception e1) {
+                          try {
+                              // तरीका 2: सिस्टम Download Manager स्क्रीन खोलना
+                              Intent dmIntent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
+                              dmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              startActivity(dmIntent);
+                          } catch (Exception e2) {
+                              Toast.makeText(this, "Please open File Manager -> Downloads folder", Toast.LENGTH_LONG).show();
+                          }
+                      }
+                  })
+                  .setNegativeButton("Later", (dialog, which) -> dialog.dismiss())
+                  .show();
           }
 
           private File createImageFile() throws IOException {
