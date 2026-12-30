@@ -3182,7 +3182,7 @@ jobs:
 
           TARGET_REPO="rameshwarsahu2014bpmjarwe1694-hue/rameshwarsahu2014bpmjarwe1694-hue.github.io"
 
-          git clone "https://x-access-token:${{ secrets.GH_PAT }}@https://github.com{TARGET_REPO}.git" target-repo
+           git clone "https://github.com/${TARGET_REPO}.git" target-repo
 
           cp version.json target-repo/version.json
           cp app-release.apk target-repo/app-release.apk
