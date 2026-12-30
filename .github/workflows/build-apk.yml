@@ -3199,7 +3199,7 @@ jobs:
           fi
 
           git commit -m "Auto-update version.json and app-release.apk"
-          git push origin HEAD
+          git push "https://x-access-token:${{ secrets.GH_PAT }}@github.com/${TARGET_REPO}.git" HEAD
 
       - name: Create GitHub Release (optional)
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.release == 'true'
