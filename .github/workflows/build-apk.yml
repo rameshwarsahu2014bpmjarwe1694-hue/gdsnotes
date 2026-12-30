@@ -1419,14 +1419,35 @@ jobs:
                 return;
             }
             // 🔐 Root Detection Check
-            String[] rootPaths = {"/system/bin/su", "/system/xbin/su", "/sbin/su", "/data/local/xbin/su", "/data/local/bin/su", "/system/app/Superuser.apk"};
-             for (String path : rootPaths) {
-            if (new java.io.File(path).exists()) {
-            finishAffinity();
-             System.exit(0);
-            return;
-          }
-          }
+          // //  String[] rootPaths = {"/system/bin/su", "/system/xbin/su", "/sbin/su", "/data/local/xbin/su", "/data/local/bin/su", "/system/app/Superuser.apk"};
+          // //  for (String path : rootPaths) {
+          // //  if (new java.io.File(path).exists()) {
+          //  finishAffinity();
+          //  System.exit(0);
+          //    return;
+          // }
+          //  } 
+                      // 🔐 Root Detection Check (PC Emulators को छोड़कर)
+            boolean isEmulator = android.os.Build.FINGERPRINT.startsWith("generic")
+                    || android.os.Build.FINGERPRINT.startsWith("unknown")
+                    || android.os.Build.MODEL.contains("google_sdk")
+                    || android.os.Build.MODEL.contains("Emulator")
+                    || android.os.Build.MODEL.contains("Android SDK built for x86")
+                    || android.os.Build.MANUFACTURER.contains("Genymotion")
+                    || android.os.Build.PRODUCT.contains("sdk_gphone")
+                    || android.os.Build.PRODUCT.contains("vbox86p");
+
+            if (!isEmulator) {
+                String[] rootPaths = {"/system/bin/su", "/system/xbin/su", "/sbin/su", "/data/local/xbin/su", "/data/local/bin/su", "/system/app/Superuser.apk"};
+                for (String path : rootPaths) {
+                    if (new java.io.File(path).exists()) {
+                        finishAffinity();
+                        System.exit(0);
+                        return;
+                    }
+                }
+            }
+
 
             
             getWindow().setFlags(
