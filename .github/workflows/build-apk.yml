@@ -157,8 +157,8 @@ jobs:
                   applicationId "io.gdsnote.rshtwa"
                   minSdk 24
                   targetSdk 34
-                  versionCode 28
-                  versionName "1.8.10.9"
+                  versionCode 29
+                  versionName "1.8.10.10"
 
                   testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
               }
@@ -2596,10 +2596,18 @@ jobs:
           }).start();
           }
           }
-           @Override
-           protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-           super.onActivityResult(requestCode, resultCode, data);
+          @Override
+          protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+              super.onActivityResult(requestCode, resultCode, data);
+              if (requestCode == 2027 && pendingInstallApkFile != null) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && getPackageManager().canRequestPackageInstalls()) {
+                      launchPackageInstaller(pendingInstallApkFile);
+                  } else {
+                      Toast.makeText(this, "Permission not granted. Please install from Downloads.", Toast.LENGTH_LONG).show();
+                  }
+              }
           }
+
           @Override
           public void onPaymentSuccess(String razorpayPaymentID, PaymentData paymentData) {
 
