@@ -3176,30 +3176,6 @@ jobs:
          echo "assetlinks.json not found"
          exit 1
          fi
-      - name: Sync version.json and APK to Target Repo
-        run: |
-          set -euo pipefail
-
-          TARGET_REPO="rameshwarsahu2014bpmjarwe1694-hue/rameshwarsahu2014bpmjarwe1694-hue.github.io"
-
-           git clone "https://github.com/${TARGET_REPO}.git" target-repo
-
-          cp version.json target-repo/version.json
-          cp app-release.apk target-repo/app-release.apk
-
-          cd target-repo
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
-
-          git add version.json app-release.apk
-
-          if git diff --cached --quiet; then
-            echo "Target repo is already up to date."
-            exit 0
-          fi
-
-          git commit -m "Auto-update version.json and app-release.apk"
-          git push "https://x-access-token:${{ secrets.GH_PAT }}@github.com/${TARGET_REPO}.git" HEAD
 
       - name: Create GitHub Release (optional)
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.release == 'true'
@@ -3211,11 +3187,6 @@ jobs:
             ${{ steps.artifacts.outputs.apk_path }}
             ${{ steps.artifacts.outputs.aab_path }}
           generate_release_notes: true
-      - name: Remove sensitive build files
-        if: always()
-        run: |
-          rm -f webview-build/app/google-services.json
-          rm -f android.keystore
           
       - name: Build Summary
         run: |
