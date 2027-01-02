@@ -244,6 +244,10 @@ jobs:
           -keepclasseswithmembers class * {
            public void onPayment*(...);
           }
+          # Biometric Keep Rules
+            -keep class androidx.biometric.** { *; }
+            -dontwarn androidx.biometric.**
+
 
           EOF
 
@@ -270,7 +274,9 @@ jobs:
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
               <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
-              <queries>
+              <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+      
+          <queries>
             <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="upi" />
