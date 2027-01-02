@@ -1296,8 +1296,13 @@ jobs:
                                   "Admin Fingerprint Login",
                                   "Confirm fingerprint for Admin access"
                               );
-                          } catch (Exception e) {
-                              onAdminBiometricError("Admin biometric authentication could not start");
+                                                    } catch (Exception e) {
+                              String reason = (e.getMessage() != null) ? e.getMessage() : "Unknown error";
+                              if (reason.contains("private key not found")) {
+                                  onAdminBiometricError("Admin fingerprint not registered on this device. Please login with password and register fingerprint again.");
+                              } else {
+                                  onAdminBiometricError("Admin biometric error: " + reason);
+                              }
                           }
                       }
 
