@@ -2119,6 +2119,24 @@ jobs:
           }
 
           }
+          private File createImageFile() throws IOException {
+           String timeStamp = new SimpleDateFormat(
+           "yyyyMMdd_HHmmss",
+           Locale.getDefault()
+           ).format(new Date());
+
+           String imageFileName = "IMG_" + timeStamp + "_";
+
+           File storageDir = getExternalFilesDir(
+           Environment.DIRECTORY_PICTURES
+           );
+
+            return File.createTempFile(
+            imageFileName,
+            ".jpg",
+            storageDir
+            );
+            }
                     private File pendingInstallApkFile = null;
 
           private void installApk(File apkFile) {
